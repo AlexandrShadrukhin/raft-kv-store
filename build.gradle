@@ -1,9 +1,19 @@
 plugins {
-    id 'java'
+    id 'application'
 }
 
 group = 'ru.shadrukhin'
 version = '1.0-SNAPSHOT'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+application {
+    mainClass = 'ru.shadrukhin.raft.Main'
+}
 
 repositories {
     mavenCentral()
