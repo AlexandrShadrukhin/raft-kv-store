@@ -1,0 +1,68 @@
+x-node: &node
+  image: raft-kv-store:local
+  pull_policy: never
+  mem_limit: 384m
+  healthcheck:
+    test: ["CMD", "curl", "-fsS", "http://localhost:8080/health"]
+    interval: 5s
+    timeout: 2s
+    retries: 3
+x-env: &env
+  MEMBERS: node-1=http://node-1:9090,node-2=http://node-2:9090,node-3=http://node-3:9090,node-4=http://node-4:9090,node-5=http://node-5:9090
+  DATA_DIR: /data
+  ENABLE_FAULTS: ${ENABLE_FAULTS:-false}
+  HEARTBEAT_MS: ${HEARTBEAT_MS:-100}
+  ELECTION_MIN_MS: ${ELECTION_MIN_MS:-300}
+  ELECTION_MAX_MS: ${ELECTION_MAX_MS:-600}
+  CLIENT_TIMEOUT_MS: ${CLIENT_TIMEOUT_MS:-1800}
+  RPC_TIMEOUT_MS: ${RPC_TIMEOUT_MS:-250}
+
+services:
+  node-1:
+    <<: *node
+    build: .
+    environment:
+      <<: *env
+      NODE_ID: node-1
+    ports: ["127.0.0.1:8081:8080"]
+    volumes: ["data-1:/data"]
+  node-2:
+    <<: *node
+    environment:
+      <<: *env
+      NODE_ID: node-2
+    ports: ["127.0.0.1:8082:8080"]
+    volumes: ["data-2:/data"]
+  node-3:
+    <<: *node
+    environment:
+      <<: *env
+      NODE_ID: node-3
+    ports: ["127.0.0.1:8083:8080"]
+    volumes: ["data-3:/data"]
+  node-4:
+    <<: *node
+    environment:
+      <<: *env
+      NODE_ID: node-4
+    ports: ["127.0.0.1:8084:8080"]
+    volumes: ["data-4:/data"]
+  node-5:
+    <<: *node
+    environment:
+      <<: *env
+      NODE_ID: node-5
+    ports: ["127.0.0.1:8085:8080"]
+    volumes: ["data-5:/data"]
+  dashboard:
+    pull_policy: never
+    image: raft-kv-store:local
+    environment:
+      DASHBOARD: "true"
+    ports: ["127.0.0.1:8080:8080"]
+volumes:
+  data-1:
+  data-2:
+  data-3:
+  data-4:
+  data-5:

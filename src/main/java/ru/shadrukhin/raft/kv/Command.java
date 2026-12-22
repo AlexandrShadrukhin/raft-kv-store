@@ -1,6 +1,16 @@
 package ru.shadrukhin.raft.kv;
 
+import com.fasterxml.jackson.annotation.JsonSubTypes;
+import com.fasterxml.jackson.annotation.JsonTypeInfo;
+
 import java.util.Objects;
+
+@JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "type")
+@JsonSubTypes({
+        @JsonSubTypes.Type(value = Command.Put.class, name = "PUT"),
+        @JsonSubTypes.Type(value = Command.Delete.class, name = "DELETE"),
+        @JsonSubTypes.Type(value = Command.NoOp.class, name = "NO_OP")
+})
 
 public sealed interface Command {
     record Put(String key, String value) implements Command {

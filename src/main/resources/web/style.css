@@ -1,0 +1,34 @@
+*{box-sizing:border-box}
+:root{color-scheme:dark;--mint:#61e9c1;--dim:#98aec5;--line:#26374a}
+body{margin:0;background:radial-gradient(ellipse at 30% 0%,#102435,transparent 60%),#090f19;color:#ebf3ff;font:15px/1.5 system-ui,sans-serif;min-height:100vh}
+main,header{max-width:1480px;margin:auto;padding:24px 4%}
+header,.intro,.stats,.row,.fields{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+header{border-bottom:1px solid var(--line)}
+strong{font-size:22px}em,small{font-style:normal;color:var(--mint)}
+header span{margin-left:24px}
+small,pre,b,li time,.badge{font-family:ui-monospace,monospace}
+small{letter-spacing:1.4px}
+h1{font-size:clamp(26px,3vw,40px);letter-spacing:-1.4px;margin:4px 0}
+h2{margin:6px 0 18px;font-size:21px}
+p,span,label,.stats{color:var(--dim);font-size:13px}
+p{margin:8px 0 16px}
+.stats{gap:30px}.stats b{display:block;color:white;font-size:26px}
+#nodes,.lower{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;margin-top:18px}
+.lower{grid-template-columns:repeat(auto-fit,minmax(min(100%,370px),1fr))}
+article{background:#101b29;border:1px solid var(--line);border-radius:16px;padding:21px;min-width:0}
+#nodes article{padding:16px;--role:#7cb9ff;border-top:3px solid var(--role)}
+#nodes .LEADER{--role:var(--mint);background:linear-gradient(160deg,#123737,#101b29 56%)}
+#nodes .CANDIDATE{--role:#f5bf63}
+#nodes .OFFLINE{--role:#ff8f99;background:#181c27}
+.badge{font-size:11px;font-weight:bold;color:var(--role)}
+.row{margin:7px 0;gap:3px}
+.row b{font-size:14px}
+progress{width:100%;height:7px;accent-color:var(--role)}
+pre{border-radius:9px;color:#b6cde5;background:#09121e;padding:12px;white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto;font-size:13px;max-height:148px;margin:12px 0 0}
+label{display:block;flex:1;margin-bottom:10px}
+input,select,button{width:100%;margin-top:5px;padding:11px;border:1px solid #33465b;border-radius:8px;background:#0c1622;font:inherit;color:white}
+button{background:var(--mint);color:#092725;font-weight:bold;cursor:pointer}button:disabled,input:disabled{opacity:.45}
+ol{list-style:none;margin:0;padding:0;overflow:auto;max-height:370px}
+li{padding:12px 0;border-bottom:1px solid var(--line);font-size:14px}
+time{color:var(--dim);margin-right:12px}
+@media(max-width:720px){header span{display:none}.stats{gap:15px}#nodes{grid-template-columns:1fr}}

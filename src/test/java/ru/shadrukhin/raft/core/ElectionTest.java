@@ -1,6 +1,7 @@
 package ru.shadrukhin.raft.core;
 
 import org.junit.jupiter.api.Test;
+import ru.shadrukhin.raft.kv.Command;
 import ru.shadrukhin.raft.rpc.AppendEntries;
 import ru.shadrukhin.raft.rpc.RequestVote;
 
@@ -66,7 +67,8 @@ class ElectionTest {
         net.deliver(net.take());
         assertEquals(LEADER, net.status("a").role());
         var heartbeat = net.take();
-        assertEquals(new AppendEntries(1, "a", 0, 0, List.of(), 0), heartbeat.payload());
+        assertEquals(new AppendEntries(1, "a", 0, 0,
+                List.of(new AppendEntries.Entry(1, 1, new Command.NoOp())), 0), heartbeat.payload());
         net.deliver(heartbeat);
         net.drain();
         assertEquals("a", net.status("b").leaderId());

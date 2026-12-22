@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Raft / KV · Кластер</title>
+<link rel="stylesheet" href="/style.css">
+<header><div><strong>⬡ &nbsp; Raft <em>/ KV</em></strong> <span>ИТМО &nbsp;·&nbsp; Распределённые системы</span></div><small id="clock">Соединение…</small></header>
+<main>
+<section class="intro"><div><small>МОНИТОРИНГ &nbsp; / &nbsp; 01</small><h1>Состояние кластера</h1><p id="summary"></p></div>
+<div class="stats"><div>HTTP доступны<b id="online">—</b></div><div>Кворум Raft<b id="quorum">—</b></div><div>Макс. терм<b id="term">—</b></div></div></section>
+<section id="nodes"></section>
+<p>HTTP-доступность измеряется из браузера. Для проверки большинства выполните GET через выбранный узел.</p>
+<section class="lower">
+<article><small>КЛИЕНТ &nbsp; / &nbsp; 02</small><h2>Операции с ключами</h2>
+<form><div class="fields"><label>Узел<select id="target"><option value="">Лидер с высшим термом</option></select></label>
+<label>Метод<select id="method"><option>PUT</option><option>GET</option><option>DELETE</option></select></label></div>
+<label>Ключ<input id="key" required placeholder="город"></label>
+<label>Значение<input id="value" placeholder="Санкт-Петербург"></label>
+<button>Выполнить &nbsp; →</button></form>
+<pre id="result" aria-live="polite">Ожидание запроса</pre></article>
+<article><small>НАБЛЮДЕНИЯ &nbsp; / &nbsp; 03</small><h2>События</h2><ol id="events"></ol></article>
+</section></main><script src="/app.js"></script></html>

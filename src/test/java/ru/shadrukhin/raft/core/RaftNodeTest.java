@@ -24,11 +24,15 @@ class RaftNodeTest {
     private final RaftConfig config = new RaftConfig("a", Set.of("a", "b", "c"));
     private final SimulatedNetwork clock = new SimulatedNetwork();
     private final RaftStateStorage storage = new InMemoryRaftStateStorage();
-    private LogPosition tail = LogPosition.EMPTY;
+    private void seedLog(long term) {
+        var entries = java.util.stream.LongStream.rangeClosed(1, 7)
+                .mapToObj(i -> new AppendEntries.Entry(i, term, new Command.NoOp())).toList();
+        assertTrue(node.onAppendEntries(new AppendEntries(term, "b", 0, 0, entries, 0)).success());
+    }
     private final RaftNode node = createNode();
 
     private RaftNode createNode() {
-        return new RaftNode(config, storage, clock, clock::nowNanos, () -> 300, () -> tail);
+        return new RaftNode(config, storage, clock, clock::nowNanos, () -> 300);
     }
 
     private static RequestVote vote(long term, String candidate) {
@@ -63,11 +67,11 @@ class RaftNodeTest {
 
     @Test
     void higherTermRejectionsDoNotStarveElections() {
-        tail = new LogPosition(7, 2);
+        seedLog(2);
         for (long term = 3; term <= 5; term++) {
             clock.advance(100);
             assertFalse(node.onRequestVote(vote(term, "b")).voteGranted());
-            assertEquals(new State(term, null), storage.load());
+            assertEquals(new State(term, null, node.log(), 0), storage.load());
         }
         node.tick();
         assertEquals(CANDIDATE, node.status().role());
@@ -78,7 +82,7 @@ class RaftNodeTest {
     @ParameterizedTest
     @CsvSource({"100,3,false", "6,4,false", "7,4,true", "8,4,true", "1,5,true"})
     void comparesLastTermBeforeIndex(long index, long term, boolean expected) {
-        tail = new LogPosition(7, 4);
+        seedLog(4);
         var response = node.onRequestVote(new RequestVote(6, "b", index, term));
         assertEquals(new RequestVote.Response(6, expected), response);
     }
@@ -127,12 +131,15 @@ class RaftNodeTest {
     }
 
     @Test
-    void cannotAcknowledgeUnsupportedEntriesOrMutateRpc() {
-        var entries = new ArrayList<>(List.of(new AppendEntries.Entry(1, new Command.NoOp())));
+    void cannotAcknowledgeConflictingSameTermEntryOrMutateRpc() {
+        var entries = new ArrayList<>(List.of(new AppendEntries.Entry(1, 1, new Command.NoOp())));
         var request = new AppendEntries(1, "b", 0, 0, entries, 0);
         entries.clear();
         assertThrows(UnsupportedOperationException.class, () -> request.entries().clear());
-        assertFalse(node.onAppendEntries(request).success());
+        assertTrue(node.onAppendEntries(request).success());
+        assertEquals(request.entries(), storage.load().log());
+        var conflict = new AppendEntries.Entry(1, 1, new Command.Delete("a"));
+        assertFalse(node.onAppendEntries(new AppendEntries(1, "b", 0, 0, List.of(conflict), 0)).success());
         assertTrue(node.onAppendEntries(heartbeat(1)).success());
     }
 
@@ -164,7 +171,7 @@ class RaftNodeTest {
                 fail("No quorum");
             }
         };
-        var candidate = new RaftNode(config, storage, transport, clock::nowNanos, () -> 300, () -> tail);
+        var candidate = new RaftNode(config, storage, transport, clock::nowNanos, () -> 300);
         clock.advance(300);
         candidate.tick();
         clock.advance(300);
@@ -184,7 +191,7 @@ class RaftNodeTest {
                 throw new IllegalStateException("Storage unavailable");
             }
         };
-        var voter = new RaftNode(config, failing, clock, clock::nowNanos, () -> 300, () -> tail);
+        var voter = new RaftNode(config, failing, clock, clock::nowNanos, () -> 300);
         assertThrows(IllegalStateException.class, () -> voter.onRequestVote(vote(1, "c")));
         assertNull(voter.status().votedFor());
         clock.advance(300);
@@ -196,7 +203,7 @@ class RaftNodeTest {
     @Test
     void drawsNewTimeoutForEveryRound() {
         var timeouts = List.of(600L, 350L, 420L).iterator();
-        var candidate = new RaftNode(config, storage, clock, clock::nowNanos, timeouts::next, () -> tail);
+        var candidate = new RaftNode(config, storage, clock, clock::nowNanos, timeouts::next);
         clock.advance(600);
         candidate.tick();
         assertEquals(MILLISECONDS.toNanos(950), candidate.status().electionDeadlineNanos());

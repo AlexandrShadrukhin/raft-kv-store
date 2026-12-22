@@ -27,15 +27,21 @@ final class SimulatedNetwork implements RaftTransport {
     private final Queue<Message> messages = new ArrayDeque<>();
     private final Set<String> offline = new HashSet<>();
     private Set<String> partition = Set.of();
+    private final Map<String, InMemoryRaftStateStorage> stores = new HashMap<>();
+    private final Set<String> members;
     private long nowMs;
 
     SimulatedNetwork(String... ids) {
-        var members = Set.of(ids);
+        members = Set.of(ids);
         for (String id : ids) {
-            var config = new RaftConfig(id, members);
-            nodes.put(id, new RaftNode(config, new InMemoryRaftStateStorage(), this,
-                    this::nowNanos, config::minElectionMs, () -> LogPosition.EMPTY));
+            stores.put(id, new InMemoryRaftStateStorage());
+            restart(id);
         }
+    }
+
+    void restart(String id) {
+        var config = new RaftConfig(id, members);
+        nodes.put(id, new RaftNode(config, stores.get(id), this, this::nowNanos, config::minElectionMs));
     }
 
     long nowNanos() {
@@ -51,6 +57,10 @@ final class SimulatedNetwork implements RaftTransport {
             nodes.get(id).tick();
             checkElectionSafety();
         }
+    }
+
+    RaftNode node(String id) {
+        return nodes.get(id);
     }
 
     NodeStatus status(String id) {
