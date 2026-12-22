@@ -1,0 +1,18 @@
+[
+  {
+    "scenario": 6,
+    "repeat": 1,
+    "heartbeat_ms": 100,
+    "min_ms": 300,
+    "max_ms": 600,
+    "delay_ms": 0,
+    "failed_nodes": 2,
+    "rpc_ms": 250,
+    "client_ms": 1800,
+    "old": "node-3",
+    "log_start": 1,
+    "election_ms": 1451.94,
+    "ready_ms": 1507.34,
+    "available": 1
+  }
+]

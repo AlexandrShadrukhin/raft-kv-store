@@ -1,0 +1,5 @@
+scenario,repeat,heartbeat_ms,min_ms,max_ms,delay_ms,failed_nodes,rpc_ms,client_ms,election_ms,old,new,ready_ms,checked,lost,sync_ms,success,errors,timeouts
+8,1,100,300,600,0,0,250,1800,1063.95,node-3,node-5,1129.9,2,0,228.82,3,0,2
+8,2,100,300,600,0,0,250,1800,566.04,node-5,node-2,627.25,2,0,180.92,3,0,2
+8,3,100,300,600,0,0,250,1800,377.48,node-2,node-5,462.75,2,0,188.32,3,0,2
+8,4,100,300,600,0,0,250,1800,437.32,node-5,node-2,515.11,,,,,,

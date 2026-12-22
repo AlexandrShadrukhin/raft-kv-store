@@ -24,42 +24,42 @@ services:
     environment:
       <<: *env
       NODE_ID: node-1
-    ports: ["127.0.0.1:8081:8080"]
+    ports: ["127.0.0.1:${PORT_PREFIX:-808}1:8080"]
     volumes: ["data-1:/data"]
   node-2:
     <<: *node
     environment:
       <<: *env
       NODE_ID: node-2
-    ports: ["127.0.0.1:8082:8080"]
+    ports: ["127.0.0.1:${PORT_PREFIX:-808}2:8080"]
     volumes: ["data-2:/data"]
   node-3:
     <<: *node
     environment:
       <<: *env
       NODE_ID: node-3
-    ports: ["127.0.0.1:8083:8080"]
+    ports: ["127.0.0.1:${PORT_PREFIX:-808}3:8080"]
     volumes: ["data-3:/data"]
   node-4:
     <<: *node
     environment:
       <<: *env
       NODE_ID: node-4
-    ports: ["127.0.0.1:8084:8080"]
+    ports: ["127.0.0.1:${PORT_PREFIX:-808}4:8080"]
     volumes: ["data-4:/data"]
   node-5:
     <<: *node
     environment:
       <<: *env
       NODE_ID: node-5
-    ports: ["127.0.0.1:8085:8080"]
+    ports: ["127.0.0.1:${PORT_PREFIX:-808}5:8080"]
     volumes: ["data-5:/data"]
   dashboard:
     pull_policy: never
     image: raft-kv-store:local
     environment:
       DASHBOARD: "true"
-    ports: ["127.0.0.1:8080:8080"]
+    ports: ["127.0.0.1:${PORT_PREFIX:-808}0:8080"]
 volumes:
   data-1:
   data-2:

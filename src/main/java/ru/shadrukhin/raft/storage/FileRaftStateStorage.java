@@ -49,7 +49,7 @@ public final class FileRaftStateStorage implements RaftStateStorage, AutoCloseab
     public State load() {
         if (!lock.isValid()) throw new IllegalStateException("Storage closed");
         if (Files.notExists(file)) {
-            if (Files.exists(directory.resolve("initialized"))) {
+            if (!Files.notExists(directory.resolve("initialized"))) {
                 throw new IllegalStateException("Missing state.bin");
             }
             State empty = new State(0, null);
@@ -66,7 +66,7 @@ public final class FileRaftStateStorage implements RaftStateStorage, AutoCloseab
                     || image.state == null || image.state.votedFor() != null && !members.contains(image.state.votedFor())) {
                 throw new IOException("Wrong state version, identity, membership or vote");
             }
-            if (Files.notExists(directory.resolve("initialized"))) {
+            if (!Files.exists(directory.resolve("initialized"))) {
                 Files.createFile(directory.resolve("initialized"));
                 syncDirectory();
             }

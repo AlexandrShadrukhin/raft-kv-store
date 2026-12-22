@@ -1,0 +1,27 @@
+[
+  {
+    "scenario": 11,
+    "repeat": 1,
+    "heartbeat_ms": 100,
+    "min_ms": 150,
+    "max_ms": 300,
+    "delay_ms": 160,
+    "failed_nodes": 1,
+    "rpc_ms": 1500,
+    "client_ms": 1800,
+    "old": "node-5",
+    "log_start": 1,
+    "election_ms": 718.79,
+    "changes": 1,
+    "no_leader_samples": 15,
+    "term_span": 12,
+    "available": 0,
+    "stable": 0,
+    "ready_ms": 756.91,
+    "checked": 1,
+    "lost": 0,
+    "success": 1,
+    "errors": 0,
+    "timeouts": 0
+  }
+]

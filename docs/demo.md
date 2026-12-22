@@ -1,76 +1,51 @@
-# Демонстрация
+# Видеодемонстрация за несколько минут
 
-Команды выполняются в корне репозитория в Bash или zsh. Держите рядом [панель](http://127.0.0.1:8080/) и второй терминал с `docker compose logs -f --tail 8`. Используйте отдельный демонстрационный кластер.
+Работайте в одном Bash или zsh из корня проекта на стандартных портах. Откройте [панель](http://127.0.0.1:8080). Сценарий сохраняет тома и использует уникальный ключ.
 
-## 1. Запуск и запись
+## Запись и чтение
 
 ```bash
 docker compose up -d --build
-docker compose ps
-find_raft_leader() {
-  L=$(python3 -c 'from scripts.experiments import wait,leader; print(wait(leader))')
-  URL="http://127.0.0.1:808${L#node-}"
-  echo "$L $URL"
+K="demo-$(date +%s)"
+select_leader() {
+  L=$(python3 -c 'from scripts.experiments import *; print(wait(leader,30))')
+  U="http://127.0.0.1:808${L#node-}/kv/$K"
+  echo "$L $U"
 }
-find_raft_leader
-curl -i -X PUT "$URL/kv/course-demo" -H 'Content-Type: application/json' -d '{"value":"ИТМО"}'
-curl -i "$URL/kv/course-demo"
+select_leader
+curl -i -X PUT "$U" -H 'Content-Type: application/json' -d '{"value":"ИТМО"}'
+curl -i "$U"
 ```
 
-Покажите рост индексов, включая барьер чтения. Дождитесь одинакового lastApplied. Карточки отражают локальные данные. В форме можно выбрать follower и увидеть 409.
+Покажите пять карточек и совпадение индексов. Повторите GET в форме с ключом из URL. При чтении журнал растёт на NO_OP.
 
-## 2. Авария и заморозка
+## Авария и возврат
 
 ```bash
 OLD=$L
 docker compose kill "$OLD"
-find_raft_leader
-curl -i "$URL/kv/course-demo"
+select_leader
+curl -i "$U"
 docker compose start "$OLD"
 python3 -c 'from scripts.experiments import *; wait(synced,30)'
-find_raft_leader
-OLD=$L
-docker compose pause "$OLD"
-find_raft_leader
-curl -i -X PUT "$URL/kv/course-demo" -H 'Content-Type: application/json' -d '{"value":"после выборов"}'
-docker compose unpause "$OLD"
-python3 -c 'from scripts.experiments import *; wait(synced,30)'
 ```
 
-Обратите внимание на терм и возвращение прежнего лидера в FOLLOWER. Если запрос попал в переходный период, заново определите лидера и прочитайте итог.
+Покажите OFFLINE, новый терм, сохранённое значение и догнавший узел. При 409 повторите select_leader и GET.
 
-## 3. Порог большинства
+## Потеря и восстановление большинства
 
 ```bash
-docker compose stop node-4 node-5
-find_raft_leader
-curl -i "$URL/kv/course-demo"
-# Убираем ещё один follower, оставляя текущего лидера
-F=node-3
-if [ "$L" = node-3 ]; then F=node-2; fi
-docker compose stop "$F"
-curl -i "$URL/kv/course-demo"
-curl -i -X PUT "$URL/kv/uncertain" -H 'Content-Type: application/json' -d '{"value":"возможно применится"}'
-docker compose start "$F"
-python3 -c 'from scripts.experiments import *; wait(lambda: all(sample(NODES[:3]).values()))'
-find_raft_leader
-curl -i "$URL/kv/course-demo"
-docker compose start node-4 node-5
+select_leader
+DOWN=$(python3 -c "from scripts.experiments import peers; print(' '.join(peers(['$L'])[:3]))")
+echo "$DOWN" | xargs docker compose kill
+curl -i --max-time 5 "$U"
+docker compose up -d --no-build
 python3 -c 'from scripts.experiments import *; wait(synced,30)'
+select_leader
+curl -i "$U"
+curl -i -X DELETE "$U"
+curl -i "$U"
+docker compose ps
 ```
 
-Две оставшиеся реплики не могут подтвердить новую команду. Роль LEADER может сохраняться. После возврата большинства проверьте также ключ uncertain и объясните неопределённый результат таймаута.
-
-## 4. Разделение и перезапуск
-
-Выполните [ручное разделение из методики](experiments.md#ручная-инъекция-сбоев). В панели выберите обоих лидеров по очереди и выполните PUT одного ключа с разными значениями. Снимите разделение и дождитесь одинаковых журналов. Верните обычный режим без инъекции.
-
-```bash
-docker compose kill node-1 node-2 node-3 node-4 node-5
-docker compose start node-1 node-2 node-3 node-4 node-5
-python3 -c 'from scripts.experiments import *; wait(synced,30)'
-find_raft_leader
-curl -i "$URL/kv/course-demo"
-```
-
-В завершение покажите реальные CSV и графики экспериментов. Остановить стенд с сохранением томов можно командой `docker compose down`.
+В двойке может оставаться локальный LEADER. GET ждёт большинство и возвращает 504. После возврата покажите значение, успешное удаление и 404. Завершите графиками из [исследования](final-results.md).

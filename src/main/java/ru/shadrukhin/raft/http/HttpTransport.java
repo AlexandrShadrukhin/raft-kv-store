@@ -68,10 +68,14 @@ public final class HttpTransport implements RaftTransport, AutoCloseable {
             try {
                 Faults policy = faults;
                 if (ThreadLocalRandom.current().nextDouble() < policy.loss) return;
-                if (policy.delayMs > 0) TimeUnit.MILLISECONDS.sleep(policy.delayMs);
+                // Injection consumes the RPC budget, including time spent waiting to send.
+                long started = System.nanoTime();
+                TimeUnit.MILLISECONDS.sleep(Math.min(policy.delayMs, timeout.toMillis()));
+                long remaining = timeout.toNanos() - (System.nanoTime() - started);
+                if (remaining <= 0) return;
                 if (blocked(peer)) return;
                 var request = HttpRequest.newBuilder(peers.get(peer).resolve(path))
-                        .timeout(timeout).header("Content-Type", "application/json")
+                        .timeout(Duration.ofNanos(remaining)).header("Content-Type", "application/json")
                         .POST(HttpRequest.BodyPublishers.ofByteArray(MAPPER.writeValueAsBytes(body))).build();
                 var response = client.send(request, HttpResponse.BodyHandlers.ofByteArray());
                 if (response.statusCode() != 200 || response.body().length > 1024) {

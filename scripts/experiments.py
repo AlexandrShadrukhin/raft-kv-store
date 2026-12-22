@@ -25,7 +25,7 @@ def ms(start):
 def compose(*args, low=300, faults=True, check=True):
     env = dict(os.environ, ENABLE_FAULTS=str(faults).lower(), HEARTBEAT_MS='100',
                ELECTION_MIN_MS=str(low), ELECTION_MAX_MS=str(low*2),
-               CLIENT_TIMEOUT_MS='1800', RPC_TIMEOUT_MS='250')
+               CLIENT_TIMEOUT_MS='1800', RPC_TIMEOUT_MS=os.getenv('RPC_TIMEOUT_MS','250'))
     result = subprocess.run(['docker', 'compose', *args], env=env, capture_output=True,
                             text=True, timeout=90)
     if check and result.returncode:
@@ -34,7 +34,7 @@ def compose(*args, low=300, faults=True, check=True):
 
 
 def call(node, path, method='GET', body=None, timeout=.45):
-    url = 'http://127.0.0.1:808' + node[-1] + path
+    url = 'http://127.0.0.1:' + os.getenv('PORT_PREFIX','808') + node[-1] + path
     data = None if body is None else json.dumps(body, ensure_ascii=False).encode()
     req = urllib.request.Request(url, data, {'Content-Type': 'application/json'}, method=method)
     try:
@@ -126,14 +126,14 @@ class Run:
 
     def begin(self, scenario, repeat, low=300, delay=0, failed=0):
         self.row = dict(scenario=scenario, repeat=repeat, heartbeat_ms=100, min_ms=low, max_ms=2*low,
-                        delay_ms=delay, failed_nodes=failed, rpc_ms=250, client_ms=1800)
+                        delay_ms=delay, failed_nodes=failed, rpc_ms=int(os.getenv("RPC_TIMEOUT_MS","250")), client_ms=1800)
         self.rows.append(self.row)
         self.offset = len(self.ops)
 
     def finish(self):
         ops = self.ops[self.offset:]
         self.row.update(success=sum(o['http']==200 for o in ops),
-                        errors=sum(o['http'] not in (200,504,0) for o in ops),
+                        errors=sum(o['http'] not in (200,504,0,o['expected']) for o in ops),
                         timeouts=sum(o['http'] in (504,0) for o in ops))
         print(self.row, flush=True)
         self.save()
@@ -146,9 +146,9 @@ class Run:
         start = now()
         code, result = call(n, '/kv/'+urllib.parse.quote(self.prefix+key, safe=''), method,
                             {'value':value} if method=='PUT' else None, 4)
-        self.ops.append(dict(**{k:self.row[k] for k in ('scenario','repeat','min_ms','delay_ms')},
+        self.ops.append(dict(**{k:self.row[k] for k in ('scenario','repeat','min_ms','delay_ms','rpc_ms')},
                              start_ms=round((start-self.start)*1000,2), node=n, method=method,
-                             key=self.prefix+key, value=value, http=code, latency_ms=ms(start)))
+                             key=self.prefix+key, value=value, expected=expected, http=code, latency_ms=ms(start)))
         if code == 200:
             if method=='PUT':
                 self.expected[key]=value
@@ -175,8 +175,8 @@ class Run:
         wait(leader)
         self.row['initial_ms']=ms(start)
         self.row['ready_ms']=self.ready(start)
-        wait(synced)
-        self.watch(.7 if self.quick else 3)
+        self.check()
+        self.watch(.7 if self.quick else 2)
         self.finish()
 
     def ready(self,start,nodes=NODES):
@@ -203,10 +203,10 @@ class Run:
             else:
                 empty+=1
             time.sleep(.1)
-        self.row.update(changes=changes,no_leader_samples=empty,term_span=max(terms)-min(terms))
+        self.row.update(changes=changes,no_leader_samples=empty,term_span=max(terms)-min(terms) if terms else None)
 
-    def normal(self):
-        self.begin(2,1)
+    def normal(self,repeat=1):
+        self.begin(2,repeat)
         n=wait(leader)
         for key in ('город / + #?','second','third'):
             self.kv(n,'PUT',key,'Санкт-Петербург 🔑')
@@ -226,7 +226,8 @@ class Run:
               7:peers([old])[:3],9:list(NODES)}[scenario]
         live=peers(down)
         self.begin(scenario,repeat,failed=len(down))
-        self.kv(old,'PUT','anchor','saved')
+        self.row.update(old=old, log_start=status(old)['lastLogIndex'])
+        self.kv(old,'PUT','anchor',str(repeat))
         if scenario==4:
             self.kv(old,'PUT','failover-'+str(repeat),str(repeat))
         action={3:'stop',5:'pause'}.get(scenario,'kill')
@@ -263,47 +264,54 @@ class Run:
         self.row['sync_ms']=ms(start if scenario==9 else returned)
         self.finish()
 
-    def split(self):
-        self.begin(8,1)
+    def split(self,repeat=1):
+        self.begin(8,repeat)
         old=wait(leader)
         side=[old,peers([old])[0]]
         start=now()
         inject(side)
         new=wait(lambda:leader(peers(side)))
         self.row['election_ms']=ms(start)
+        self.row.update(old=old,new=new,ready_ms=self.ready(start,peers(side)))
         self.kv(old,'PUT','conflict','minority',504)
         self.kv(new,'PUT','conflict','majority')
         require(status(old)['role']=='LEADER', 'old leader unexpectedly stepped down')
         self.kv(old,'GET','conflict',expected=504)
+        restored=now()
         inject()
         self.check()
+        self.row['sync_ms']=ms(restored)
         self.kv(wait(leader),'GET','conflict')
         self.finish()
 
-    def load(self):
-        self.begin(10,1)
+    def load(self,repeat=1):
+        self.begin(10,repeat,failed=1)
         n=wait(leader)
         done=threading.Event()
-        def writer():
+        def writer(worker):
             i=0
-            while not done.is_set() or i<10:
+            while i<30 and (not done.is_set() or i<10):
                 dest=leader()
                 if dest:
-                    self.kv(dest,'PUT','stream'+str(i),str(i),None)
+                    self.kv(dest,'PUT',f'stream-{repeat}-{worker}-{i}',str(i),None)
                     i+=1
                 time.sleep(.05)
-        with ThreadPoolExecutor(1) as pool:
-            work=pool.submit(writer)
+        with ThreadPoolExecutor(3) as pool:
+            work=[pool.submit(writer,j) for j in range(3)]
             try:
                 wait(lambda: len(self.ops)>self.offset+2)
+                start=now()
                 compose('kill',n)
                 wait(lambda:leader(peers([n])))
-                time.sleep(.5 if self.quick else 3)
+                self.row['election_ms']=ms(start)
+                self.row['ready_ms']=self.ready(start,peers([n]))
+                time.sleep(.6)
                 compose('start',n)
                 wait(lambda:status(n))
             finally:
                 done.set()
-            work.result()
+            for future in work:
+                future.result()
         self.check()
         self.finish()
 
@@ -312,17 +320,22 @@ class Run:
         wait(synced,30)
         old=wait(leader)
         live=peers([old])
+        self.row.update(old=old,log_start=status(old)['lastLogIndex'])
         inject(delay=delay)
+        require(leader()==old,'leader changed during injection')
         start=now()
         compose('kill',old)
         try:
-            wait(lambda:leader(live),max(2.5,low*.005))
+            wait(lambda:leader(live),max(2.5,low*.004))
             self.row['election_ms']=ms(start)
         except TimeoutError:
             self.row['election_ms']=None
-        self.watch(1.5 if self.quick else 5,live)
+        self.watch(2,live)
         dest=leader(live)
-        self.row['available']=int(bool(dest and self.kv(dest,'PUT','sweep','ok',None)==200))
+        self.row['available']=int(bool(dest and self.kv(dest,'PUT',f'sweep-{delay}-{repeat}','ok',None)==200))
+        self.row['stable']=int(self.row['election_ms'] is not None and self.row['available']
+                               and not self.row['changes'] and not self.row['no_leader_samples']
+                               and not self.row['term_span'])
         compose('start',old)
         wait(lambda:status(old))
         restored=now()
@@ -353,13 +366,11 @@ def main():
             return
         for i in range(repeats):
             run.boot(i+1)
-            if i==0:
-                run.normal()
+            run.normal(i+1)
             for scenario in (3,4,5,6,7,9):
                 run.failure(scenario,i+1)
-            if i==0:
-                run.split()
-                run.load()
+            run.split(i+1)
+            run.load(i+1)
         for low in (150,300,600,1000):
             compose('up','-d','--no-build',low=low)
             for delay in ([0,low] if quick else [0,75,int(low*.6),low,low*2]):

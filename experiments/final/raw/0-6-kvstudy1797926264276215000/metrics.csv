@@ -1,0 +1,2 @@
+scenario,repeat,heartbeat_ms,min_ms,max_ms,delay_ms,failed_nodes,rpc_ms,client_ms,old,log_start
+7,1,100,300,600,0,3,250,1800,node-2,1

@@ -1,0 +1,62 @@
+[
+  {
+    "scenario": 6,
+    "repeat": 1,
+    "min_ms": 300,
+    "delay_ms": 0,
+    "rpc_ms": 250,
+    "start_ms": 7273.34,
+    "node": "node-3",
+    "method": "PUT",
+    "key": "0-5-kvstudy1797925876811844000-1797925876812191000-anchor",
+    "value": "1",
+    "expected": 200,
+    "http": 200,
+    "latency_ms": 90.58
+  },
+  {
+    "scenario": 6,
+    "repeat": 1,
+    "min_ms": 300,
+    "delay_ms": 0,
+    "rpc_ms": 250,
+    "start_ms": 8843.49,
+    "node": "node-2",
+    "method": "PUT",
+    "key": "0-5-kvstudy1797925876811844000-1797925876812191000-probe",
+    "value": "ok",
+    "expected": null,
+    "http": 200,
+    "latency_ms": 27.81
+  },
+  {
+    "scenario": 6,
+    "repeat": 1,
+    "min_ms": 300,
+    "delay_ms": 0,
+    "rpc_ms": 250,
+    "start_ms": 8875.32,
+    "node": "node-2",
+    "method": "GET",
+    "key": "0-5-kvstudy1797925876811844000-1797925876812191000-anchor",
+    "value": null,
+    "expected": 200,
+    "http": 200,
+    "latency_ms": 61.03
+  },
+  {
+    "scenario": 6,
+    "repeat": 1,
+    "min_ms": 300,
+    "delay_ms": 0,
+    "rpc_ms": 250,
+    "start_ms": 8936.37,
+    "node": "node-2",
+    "method": "PUT",
+    "key": "0-5-kvstudy1797925876811844000-1797925876812191000-after6",
+    "value": "continued",
+    "expected": 200,
+    "http": 200,
+    "latency_ms": 65.67
+  }
+]

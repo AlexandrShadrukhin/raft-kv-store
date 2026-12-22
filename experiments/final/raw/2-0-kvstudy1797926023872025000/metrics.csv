@@ -1,0 +1,4 @@
+scenario,repeat,heartbeat_ms,min_ms,max_ms,delay_ms,failed_nodes,rpc_ms,client_ms,old,log_start,election_ms,changes,no_leader_samples,term_span,available,stable,ready_ms,checked,lost,success,errors,timeouts
+11,1,100,300,600,0,1,1500,1800,node-3,4,835.69,0,0,0,1,1,140.34,2,0,2,0,0
+11,1,100,300,600,150,1,1500,1800,node-4,7,887.97,0,0,0,1,1,269.07,3,0,2,0,0
+11,1,100,300,600,300,1,1500,1800,node-5,12,2423.61,0,11,6,0,0,171.65,3,0,1,0,0

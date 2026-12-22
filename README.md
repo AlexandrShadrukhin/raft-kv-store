@@ -95,6 +95,8 @@ flowchart LR
 
 ## Отказы и эксперименты
 
+[Итоговые измерения, методика и выводы](docs/final-results.md) · [Данные и графики](experiments/final/)
+
 ```bash
 docker compose stop node-5
 docker compose start node-5

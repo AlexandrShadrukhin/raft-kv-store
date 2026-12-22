@@ -1,12 +1,27 @@
 #!/usr/bin/env python3
 """Live checks with fault injection disabled. Run on the standard Compose stack."""
 from concurrent.futures import ThreadPoolExecutor
-from time import time_ns
+import json
+from urllib.parse import quote
+from time import time_ns, monotonic
 from experiments import NODES, call, compose, leader, peers, require, status, synced, wait
 from urllib.request import urlopen, Request
 
-wait(synced, 30)
-n=wait(leader)
+# A single matching snapshot during JVM startup can precede another election.
+last=None
+since=0
+def settled():
+    global last,since
+    n=leader()
+    s=status(n) if n else {}
+    current=(n,s.get('currentTerm'))
+    if current!=last or s.get('role')!='LEADER':
+        last,since=current,monotonic()
+    if monotonic()-since>=1 and synced():
+        return n
+
+
+n=wait(settled,30)
 key='verify-'+str(time_ns())
 with urlopen('http://127.0.0.1:8080/',timeout=3) as page:
     require('Состояние кластера' in page.read().decode(),'dashboard')
@@ -23,6 +38,19 @@ follower=peers([n])[0]
 code, result=call(follower,'/kv/'+key)
 require(code==409 and result['leaderId']==n, (code,result))
 require(call(n,'/kv/'+key,'PUT',{'value':123})[0]==400,'value type')
+
+
+# Exercise the same origin, methods and encoded key as the dashboard form.
+special=key+' /?#%+ 🔑'
+url='http://127.0.0.1:808'+n[-1]+'/kv/'+quote(special,safe='')
+for method in ('PUT','GET','DELETE'):
+    data=json.dumps({'value':'мир'}).encode() if method=='PUT' else None
+    request=Request(url,data,{'Origin':origin,'Content-Type':'application/json'},method=method)
+    with urlopen(request,timeout=4) as response:
+        require(response.headers.get('Access-Control-Allow-Origin')==origin,method)
+        body=json.load(response)
+        require(body['key']==special,body)
+        require(body['value']=='мир' if method=='GET' else body['applied'],body)
 
 
 def write(i):

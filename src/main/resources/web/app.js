@@ -17,7 +17,7 @@ for (const id of ids) {
   const card = document.createElement('article');
   card.id = id;
   card.innerHTML = '<div class="row"><strong>'+id+'</strong><div class="badge"></div></div>'+
-    ['Терм','Лидер','Записей','lastLogIndex','commitIndex','lastApplied'].map(label =>
+    ['Терм','Лидер','Ключей','lastLogIndex','commitIndex','lastApplied'].map(label =>
       '<div class="row"><span>'+label+'</span><b>—</b></div>').join('')+
     '<progress></progress><p>Локальные данные · без гарантий</p><pre>—</pre>';
   $('nodes').append(card);
@@ -51,7 +51,7 @@ async function poll() {
     previous[id]=change;
     card.className=role;
     card.querySelector('.badge').textContent='● '+role;
-    const values=s?[s.currentTerm,s.leaderId,s.lastLogIndex,s.lastLogIndex,s.commitIndex,s.lastApplied]:[];
+    const values=s?[s.currentTerm,s.leaderId,Object.keys(s.kv).length,s.lastLogIndex,s.commitIndex,s.lastApplied]:[];
     card.querySelectorAll('b').forEach((v,n)=>v.textContent=values[n]??'—');
     const bar=card.querySelector('progress');
     bar.max=max;
@@ -65,6 +65,10 @@ document.querySelector('form').onsubmit=async e=>{
   e.preventDefault();
   const id=$('target').value||leaders[0]?.nodeId, method=$('method').value;
   if (!id) { $('result').textContent='Выберите конкретный узел'; return; }
+  if (['.', '..'].includes($('key').value)) {
+    $('result').textContent='Браузер нормализует этот путь. Используйте curl --path-as-is.';
+    return;
+  }
   const button=e.target.querySelector('button');
   button.disabled=true;
   $('result').textContent='Запрос к '+id+'…';

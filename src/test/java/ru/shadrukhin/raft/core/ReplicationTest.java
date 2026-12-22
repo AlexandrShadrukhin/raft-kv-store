@@ -208,6 +208,63 @@ class ReplicationTest {
         assertEquals(42,node.status().lastApplied());
     }
 
+    @Test
+    void delayedMinorityAppendCannotUndoNewLeaderAfterRestart() {
+        round("a");
+        submit("a", put);
+        net.partition("a","b");
+        net.node("a").propose(new Command.Delete("x"));
+        var delayed = net.take();
+        assertEquals("b", delayed.to());
+        net.drain();
+        round("c");
+        submit("c", new Command.Put("x","majority"));
+        net.partition();
+        round("c");
+        round("c");
+        net.restart("b");
+        net.deliver(delayed);
+        net.deliver(delayed);
+        net.drain();
+        synced("c", Map.of("x","majority"));
+    }
+
+    @Test
+    void readWaitsForItsOwnBarrierEvenAfterEarlierWriteCommits() throws Exception {
+        var requests = new LinkedBlockingQueue<Consumer<AppendEntries.Response>>();
+        var transport = new RaftTransport() {
+            public void requestVote(String peer, RequestVote r, Consumer<RequestVote.Response> reply) {
+                reply.accept(new RequestVote.Response(r.term(), true));
+            }
+            public void appendEntries(String peer, AppendEntries r, Consumer<AppendEntries.Response> reply) {
+                requests.add(reply);
+            }
+        };
+        var node = new RaftNode(new RaftConfig("a", Set.of("a","b")), new InMemoryRaftStateStorage(),
+                transport, net::nowNanos, () -> 300);
+        net.advance(300);
+        node.tick();
+        var ok = new AppendEntries.Response(1,true);
+        requests.remove().accept(ok);
+        try (var pool = Executors.newVirtualThreadPerTaskExecutor()) {
+            var write = pool.submit(() -> { node.write(put,5000); return true; });
+            var ack = requests.poll(2,TimeUnit.SECONDS);
+            assertNotNull(ack);
+            assertFalse(write.isDone());
+            var read = pool.submit(() -> node.read("x",5000));
+            var barrier = requests.poll(2,TimeUnit.SECONDS);
+            assertNotNull(barrier);
+            ack.accept(ok);
+            ack.accept(ok);
+            assertTrue(write.get(2,TimeUnit.SECONDS));
+            assertEquals(2,node.status().lastApplied());
+            assertFalse(read.isDone());
+            barrier.accept(ok);
+            assertEquals(Optional.of("первый"),read.get(2,TimeUnit.SECONDS));
+            assertEquals(3,node.status().lastApplied());
+        }
+    }
+
     @ParameterizedTest
     @ValueSource(longs = {713, 9876, 20261222})
     void invariantsUnderFaults(long seed) {

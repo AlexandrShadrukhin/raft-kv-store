@@ -43,6 +43,38 @@ class StorageHttpTest {
     }
 
     @Test
+    void uncertainInitializationMarkerCannotResetVote() throws Exception {
+        var marker = dir.resolve("initialized");
+        Files.createSymbolicLink(marker, marker);
+        try (var disk = open()) {
+            assertThrows(IllegalStateException.class,disk::load);
+            assertFalse(Files.exists(dir.resolve("state.bin")));
+        }
+    }
+
+    @Test
+    void injectedDelayExhaustsRpcBudgetBeforeDelivery() throws Exception {
+        var server = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress(0),0);
+        var received = new java.util.concurrent.CountDownLatch(1);
+        server.createContext("/vote", x -> {
+            received.countDown();
+            x.close();
+        });
+        server.start();
+        var endpoint = URI.create("http://127.0.0.1:"+server.getAddress().getPort());
+        try (var transport = new HttpTransport("a",Map.of("b",endpoint),100)) {
+            transport.faults(new HttpTransport.Faults(Set.of(),150,0));
+            transport.requestVote("b",new RequestVote(1,"a",0,0), ignored -> {});
+            assertFalse(received.await(500,TimeUnit.MILLISECONDS));
+            transport.faults(new HttpTransport.Faults(Set.of(),0,0));
+            transport.requestVote("b",new RequestVote(2,"a",0,0), ignored -> {});
+            assertTrue(received.await(2,TimeUnit.SECONDS));
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
     void restoresOnlyCommittedPrefixAndIgnoresIncompleteTempFile() throws Exception {
         try (var disk = open()) {
             disk.load();

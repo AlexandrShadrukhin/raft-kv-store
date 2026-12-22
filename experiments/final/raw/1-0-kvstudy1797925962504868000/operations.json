@@ -1,0 +1,17 @@
+[
+  {
+    "scenario": 11,
+    "repeat": 1,
+    "min_ms": 150,
+    "delay_ms": 160,
+    "rpc_ms": 1500,
+    "start_ms": 9600.22,
+    "node": "node-3",
+    "method": "PUT",
+    "key": "1-0-kvstudy1797925962504868000-1797925962505125000-probe",
+    "value": "ok",
+    "expected": null,
+    "http": 200,
+    "latency_ms": 109.22
+  }
+]

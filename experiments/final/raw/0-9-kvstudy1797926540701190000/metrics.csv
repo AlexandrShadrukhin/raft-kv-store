@@ -1,0 +1,2 @@
+scenario,repeat,heartbeat_ms,min_ms,max_ms,delay_ms,failed_nodes,rpc_ms,client_ms,election_ms,ready_ms
+10,1,100,300,600,0,1,250,1800,1253.91,1433.71
